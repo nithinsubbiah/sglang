@@ -2,7 +2,9 @@
 
 This experimental backend uses the uTLX extension to Triton for explicit TDM
 loads and shared-memory synchronization. It requires an AMD gfx1250 GPU and a
-compatible `utlx_plugin` build with `tdm_async_load` and `workgroup_barrier`.
+compatible `utlx_plugin` build with `tdm_async_load`, `tdm_async_wait`,
+`workgroup_barrier` and `local_reinterpret`. The gfx1250 ROCm 10.1 Docker
+build uses triton-ext `782a4ba77` with `BUILD_UTLX=1`.
 Importing the SGLang kernel registry does not import the optional plugin.
 
 ## Interface
@@ -26,6 +28,12 @@ calls (extend, decode, target verification and draft extend) on the paged
 implementation. The adapter inherits AITER's cache writes, metadata
 construction and graph lifecycle. Calls outside the kernel's contract, such as
 attention softcapping, delegate to AITER with a one-time warning.
+
+For BF16 queries with head dimension 64, GQA 8 and a compatible 16- or
+64-token KV page layout, the backend tries `gfx1250_prefill.paged_prefill`
+and `gfx1250_decode.paged_decode`. The latter handles decode and fixed
+7- or 8-query speculative verification. Other supported shapes use
+`paged.unified_attention`. The dispatch log identifies the selected kernel.
 
 `SGLANG_TLX_PHASES` selects the attention phases that run on uTLX; AITER runs
 the rest. The phases are `decode` (decode and speculative verification),
@@ -53,6 +61,8 @@ GPU:
 ```bash
 python -m pytest -q \
   test/manual/kernels/attention/test_tlx_paged_attention.py \
+  test/manual/kernels/attention/test_tlx_gfx1250_prefill.py \
+  test/manual/kernels/attention/test_tlx_gfx1250_decode.py \
   test/manual/kernels/attention/test_tlx_backend.py
 ```
 

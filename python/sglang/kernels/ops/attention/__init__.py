@@ -83,14 +83,20 @@ del _mod, _fn
 
 # uTLX is optional. Keep the plugin and GPU implementation out of group imports;
 # the entry point additionally enforces gfx1250 and its shape/dtype contract.
-register_kernel(
-    KernelSpec(
-        op="attention.tlx_paged_attention",
-        backend=KernelBackend.TRITON,
-        target="sglang.kernels.ops.attention.tlx.paged:unified_attention",
-        capabilities=frozenset({CapabilityRequirement.HIP}),
+for _op, _module, _function in (
+    ("tlx_paged_attention", "paged", "unified_attention"),
+    ("tlx_gfx1250_paged_prefill", "gfx1250_prefill", "paged_prefill"),
+    ("tlx_gfx1250_paged_decode", "gfx1250_decode", "paged_decode"),
+):
+    register_kernel(
+        KernelSpec(
+            op=f"attention.{_op}",
+            backend=KernelBackend.TLX,
+            target=f"sglang.kernels.ops.attention.tlx.{_module}:{_function}",
+            capabilities=frozenset({CapabilityRequirement.HIP}),
+        )
     )
-)
+del _op, _module, _function
 
 register_kernel(
     KernelSpec(
