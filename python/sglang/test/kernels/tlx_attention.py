@@ -14,9 +14,9 @@ def make_paged_case(
     window=-1,
     causal=True,
     softmax_scale=0.19,
+    kv_heads=2,
 ):
     torch.manual_seed(42)
-    kv_heads = 2
     pages_per_seq = [(n + page - 1) // page for n in klens]
     num_pages = sum(pages_per_seq) + 3
     k = torch.randn((num_pages, page, kv_heads, dim), device="cuda", dtype=dtype)

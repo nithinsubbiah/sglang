@@ -19,7 +19,7 @@ class TestGfx1250Decode(CustomTestCase):
         ):
             raise unittest.SkipTest("requires gfx1250 and the uTLX TDM extension")
 
-    def run_case(self, page, fp8, window, query_length, klens):
+    def run_case(self, page, fp8, window, query_length, klens, *, kv_heads=2):
         from sglang.kernels.ops.attention.tlx import gfx1250_decode as decode
 
         qlens = (query_length,) * len(klens)
@@ -30,6 +30,7 @@ class TestGfx1250Decode(CustomTestCase):
             klens=klens,
             window=window,
             softmax_scale=0.125,
+            kv_heads=kv_heads,
         )
         reference = paged_reference(args, qlens, klens)
         # The table need not cover whole 64-key tiles; the kernel clamps page indices.
@@ -84,6 +85,12 @@ class TestGfx1250Decode(CustomTestCase):
             for fp8 in (False, True):
                 with self.subTest(page=page, fp8=fp8):
                     self.run_case(page, fp8, -1, 8, (40000, 33000))
+
+    def test_dense_short_tp4_verify(self):
+        for batch, window in ((32, -1), (64, 2046)):
+            with self.subTest(batch=batch, window=window):
+                lengths = (256, 511, 512, 768) * (batch // 4)
+                self.run_case(16, True, window, 8, lengths, kv_heads=4)
 
 
 if __name__ == "__main__":

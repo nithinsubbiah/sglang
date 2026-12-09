@@ -585,6 +585,15 @@ def paged_decode(
     splits, warps, reduce_rows, reduce_warps = _select_config(
         batch, query_length, max_seqlen_k, window, kv_heads
     )
+    # At the measured TP4 verify widths, dense short batches have enough
+    # head/sequence groups to use fewer splits and merge fewer partials.
+    if (
+        query_length == 8
+        and kv_heads == 4
+        and batch in (32, 64)
+        and max_seqlen_k <= 768
+    ):
+        splits = max(1, splits // 2)
     # Large capacities can reserve many more splits than a short request uses.
     # Cache the constexpr alternatives; lengths stay on the GPU. Only wide
     # q1 merges amortize the runtime length check.
